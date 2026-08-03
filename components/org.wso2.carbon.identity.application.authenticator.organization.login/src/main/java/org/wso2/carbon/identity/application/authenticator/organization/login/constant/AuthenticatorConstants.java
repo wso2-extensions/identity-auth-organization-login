@@ -62,6 +62,10 @@ public class AuthenticatorConstants {
 
     public static final String ORGANIZATION_LOGIN_FAILURE = "organizationLoginFailure";
     public static final String ERROR_MESSAGE = "&authFailure=true&authFailureMsg=";
+
+    public static final String OAUTH2_ERROR_PARAM = "error";
+    public static final String OAUTH2_ERROR_DESCRIPTION_PARAM = "error_description";
+    public static final String OAUTH2_ERROR_URI_PARAM = "error_uri";
     /**
      * @deprecated Please use {@link #INVALID_ORGANIZATION_NAME_ERROR_KEY} instead.
      */
