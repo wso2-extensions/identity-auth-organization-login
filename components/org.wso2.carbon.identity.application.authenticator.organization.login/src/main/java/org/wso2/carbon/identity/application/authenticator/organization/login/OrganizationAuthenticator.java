@@ -325,9 +325,6 @@ public class OrganizationAuthenticator extends OpenIDConnectAuthenticator {
      * @param request The authorization callback request received from the sub-organization.
      * @param context The authentication context.
      */
-    @SuppressFBWarnings(value = "CRLF_INJECTION_LOGS",
-            justification = "The logged OAuth 2.0 error parameters are written only to the debug log and are not " +
-                    "used to build any further log content.")
     private void propagateOrganizationLoginError(HttpServletRequest request, AuthenticationContext context) {
 
         String error = request.getParameter(OAUTH2_ERROR_PARAM);
@@ -347,9 +344,20 @@ public class OrganizationAuthenticator extends OpenIDConnectAuthenticator {
         }
 
         if (log.isDebugEnabled()) {
-            log.debug("Propagated the error returned from the organization login flow. error: " + error +
-                    ", error_description: " + errorDescription);
+            log.debug("Propagated the error returned from the organization login flow. error: " +
+                    sanitizeForLog(error) + ", error_description: " + sanitizeForLog(errorDescription));
         }
+    }
+
+    /**
+     * Remove the CR/LF characters from a request originated value, so that it cannot forge additional log entries.
+     *
+     * @param value The value to be written to a log entry.
+     * @return The value without the CR/LF characters.
+     */
+    private String sanitizeForLog(String value) {
+
+        return value == null ? null : value.replaceAll("[\r\n]", StringUtils.EMPTY);
     }
 
     @Override

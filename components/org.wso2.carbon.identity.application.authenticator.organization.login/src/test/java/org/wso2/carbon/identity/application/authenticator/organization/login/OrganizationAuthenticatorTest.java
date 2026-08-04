@@ -35,6 +35,8 @@ import org.wso2.carbon.identity.application.authentication.framework.Authenticat
 import org.wso2.carbon.identity.application.authentication.framework.config.model.ExternalIdPConfig;
 import org.wso2.carbon.identity.application.authentication.framework.context.AuthenticationContext;
 import org.wso2.carbon.identity.application.authentication.framework.exception.AuthenticationFailedException;
+import org.wso2.carbon.identity.application.authentication.framework.util.FrameworkConstants;
+import org.wso2.carbon.identity.application.authenticator.oidc.util.OIDCErrorConstants.ErrorMessages;
 import org.wso2.carbon.identity.application.authenticator.organization.login.internal.AuthenticatorDataHolder;
 import org.wso2.carbon.identity.application.common.model.ClaimConfig;
 import org.wso2.carbon.identity.application.common.model.InboundAuthenticationConfig;
@@ -96,6 +98,9 @@ import static org.wso2.carbon.identity.application.authenticator.organization.lo
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.ENABLE_CONFIG;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.INBOUND_AUTH_TYPE_OAUTH;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.LOGIN_HINT_PARAMETER;
+import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.OAUTH2_ERROR_DESCRIPTION_PARAM;
+import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.OAUTH2_ERROR_PARAM;
+import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.OAUTH2_ERROR_URI_PARAM;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.OIDC_CLAIM_DIALECT_URL;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.ORGANIZATION_DISCOVERY_TYPE;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.ORGANIZATION_HANDLE;
@@ -131,6 +136,10 @@ public class OrganizationAuthenticatorTest {
     private static final String saasAppOwnedOrgId = "10084a8d-113f-4211-a0d5-efe36b082211";
     private static final String clientId = "3_TCRZ93rTQtPL8k02_trEYTfVca";
     private static final String secretKey = "uW4q6dYgSaHJIv11Llqi1nvOQBUa";
+
+    private static final String oauth2Error = "access_denied";
+    private static final String oauth2ErrorDescription = "User denied the login consent.";
+    private static final String oauth2ErrorUri = "https://localhost:9443/errors/access_denied";
 
     private static final String emailDomainDiscoveryType = "emailDomain";
     private static final String invalidDiscoveryType = "invalidDiscoveryType";
@@ -948,6 +957,109 @@ public class OrganizationAuthenticatorTest {
         String url = urlCaptor.getValue();
         Assert.assertTrue(url.contains(REQUEST_ORG_HANDLE_PAGE_URL));
         Assert.assertEquals(status, AuthenticatorFlowStatus.INCOMPLETE);
+    }
+
+    @Test
+    public void testProcessAuthenticationResponsePropagatesErrorWithOptionalParams() throws Exception {
+
+        AuthenticationContext context = prepareCallbackFlowContext();
+        setupMockParam(OAUTH2_ERROR_PARAM, oauth2Error);
+        setupMockParam(OAUTH2_ERROR_DESCRIPTION_PARAM, oauth2ErrorDescription);
+        setupMockParam(OAUTH2_ERROR_URI_PARAM, oauth2ErrorUri);
+
+        Assert.assertThrows(AuthenticationFailedException.class,
+                () -> organizationAuthenticator.processAuthenticationResponse(mockServletRequest, mockServletResponse,
+                        context));
+
+        Assert.assertEquals(context.getProperty(FrameworkConstants.AUTH_ERROR_CODE), oauth2Error,
+                "The error returned by the sub-organization is not propagated as the auth error code.");
+        Assert.assertEquals(context.getProperty(FrameworkConstants.AUTH_ERROR_MSG), oauth2ErrorDescription,
+                "The error_description returned by the sub-organization is not propagated as the auth error message.");
+        Assert.assertEquals(context.getProperty(FrameworkConstants.AUTH_ERROR_URI), oauth2ErrorUri,
+                "The error_uri returned by the sub-organization is not propagated as the auth error URI.");
+    }
+
+    @Test
+    public void testProcessAuthenticationResponsePropagatesErrorWithoutOptionalParams() throws Exception {
+
+        AuthenticationContext context = prepareCallbackFlowContext();
+        setupMockParam(OAUTH2_ERROR_PARAM, oauth2Error);
+
+        Assert.assertThrows(AuthenticationFailedException.class,
+                () -> organizationAuthenticator.processAuthenticationResponse(mockServletRequest, mockServletResponse,
+                        context));
+
+        Assert.assertEquals(context.getProperty(FrameworkConstants.AUTH_ERROR_CODE), oauth2Error,
+                "The error returned by the sub-organization is not propagated as the auth error code.");
+        Assert.assertNull(context.getProperty(FrameworkConstants.AUTH_ERROR_MSG),
+                "The auth error message should not be set when error_description is not returned.");
+        Assert.assertNull(context.getProperty(FrameworkConstants.AUTH_ERROR_URI),
+                "The auth error URI should not be set when error_uri is not returned.");
+    }
+
+    @Test
+    public void testProcessAuthenticationResponseWithoutErrorParam() throws Exception {
+
+        AuthenticationContext context = prepareCallbackFlowContext();
+
+        Assert.assertThrows(AuthenticationFailedException.class,
+                () -> organizationAuthenticator.processAuthenticationResponse(mockServletRequest, mockServletResponse,
+                        context));
+
+        Assert.assertNull(context.getProperty(FrameworkConstants.AUTH_ERROR_CODE),
+                "The auth error code should not be set when the callback does not carry an error.");
+        Assert.assertNull(context.getProperty(FrameworkConstants.AUTH_ERROR_MSG),
+                "The auth error message should not be set when the callback does not carry an error.");
+        Assert.assertNull(context.getProperty(FrameworkConstants.AUTH_ERROR_URI),
+                "The auth error URI should not be set when the callback does not carry an error.");
+    }
+
+    @Test
+    public void testProcessAuthenticationResponseRethrowsSuperClassException() throws Exception {
+
+        AuthenticationContext context = prepareCallbackFlowContext();
+        setupMockParam(OAUTH2_ERROR_PARAM, oauth2Error);
+        setupMockParam(OAUTH2_ERROR_DESCRIPTION_PARAM, oauth2ErrorDescription);
+
+        AuthenticationFailedException exception = Assert.expectThrows(AuthenticationFailedException.class,
+                () -> organizationAuthenticator.processAuthenticationResponse(mockServletRequest, mockServletResponse,
+                        context));
+
+        // The exception thrown by the super class should be rethrown as it is, without being wrapped or replaced.
+        Assert.assertEquals(exception.getErrorCode(), ErrorMessages.AUTHENTICATION_PROCESS_FAILED.getCode(),
+                "The exception thrown by the super class is not rethrown unchanged.");
+        Assert.assertEquals(exception.getMessage(), ErrorMessages.AUTHENTICATION_PROCESS_FAILED.getMessage(),
+                "The exception thrown by the super class is not rethrown unchanged.");
+    }
+
+    /**
+     * Build an authentication context and the mock services required to process an authorization callback received
+     * from a sub-organization.
+     *
+     * @return The authentication context of the callback flow.
+     */
+    private AuthenticationContext prepareCallbackFlowContext() throws Exception {
+
+        AuthenticationContext context = new AuthenticationContext();
+        context.setTenantDomain(saasAppOwnedTenant);
+        context.setServiceProviderName(saasApp);
+        context.setAuthenticatorProperties(authenticatorProperties);
+        context.setProperty(ORG_PARAMETER, org);
+        context.setProperty(ORG_ID_PARAMETER, orgId);
+
+        setupInboundAuthenticationRequestConfigs();
+        when(mockServiceProvider.getClaimConfig()).thenReturn(mockClaimConfig);
+        when(authenticatorDataHolder.getOrganizationManager().resolveOrganizationId(anyString()))
+                .thenReturn(saasAppOwnedOrgId);
+        when(authenticatorDataHolder.getOrganizationManager().resolveTenantDomain(anyString())).thenReturn(orgId);
+        when(authenticatorDataHolder.getOrgApplicationManager()
+                .resolveSharedApplication(anyString(), anyString(), anyString())).thenReturn(mockServiceProvider);
+        when(authenticatorDataHolder.getOAuthAdminService().getOAuthApplicationData(anyString(), anyString()))
+                .thenReturn(mockOAuthConsumerAppDTO);
+        // The callback request does not carry an authorization code, hence the super class flow fails.
+        when(mockServletRequest.getParameterMap()).thenReturn(mockParameterMap);
+
+        return context;
     }
 
     private void mockBasicAuthenticationContext(String tenantDomain, String serviceProviderName) {
