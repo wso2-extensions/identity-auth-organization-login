@@ -134,6 +134,7 @@ import static org.wso2.carbon.identity.application.authenticator.organization.lo
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.REQUEST_ORG_HANDLE_PAGE_URL;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.REQUEST_ORG_PAGE_URL;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.REQUEST_ORG_PAGE_URL_CONFIG;
+import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.ROLES_SCOPE;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.SELF_REGISTRATION_PARAMETER;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.SP_ID_PARAMETER;
 import static org.wso2.carbon.identity.application.authenticator.organization.login.constant.AuthenticatorConstants.TOKEN_ENDPOINT_ORGANIZATION_PATH;
@@ -1173,14 +1174,18 @@ public class OrganizationAuthenticator extends OpenIDConnectAuthenticator {
     }
 
     /**
-     * Add app_roles scope to the scopes.
+     * Add the role related scopes to the scopes.
+     * <p>
+     * The roles claim is filtered out by the organization's OIDC claim filter unless the scope granting it is
+     * requested. app_roles covers application audience roles, roles covers organization audience roles; both are
+     * requested so the organization returns whichever applies to the shared application.
      *
      * @param scopes space separated scopes
-     * @return scopes with app_roles scope
+     * @return scopes with the role related scopes
      */
     private String addAppRolesScope(String scopes) {
 
-        return scopes + " " + APP_ROLES_SCOPE;
+        return scopes + " " + APP_ROLES_SCOPE + " " + ROLES_SCOPE;
     }
 
     @Override
