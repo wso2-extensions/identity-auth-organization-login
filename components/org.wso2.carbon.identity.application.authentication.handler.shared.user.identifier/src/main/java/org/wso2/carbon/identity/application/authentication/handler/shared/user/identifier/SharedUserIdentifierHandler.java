@@ -306,6 +306,7 @@ public class SharedUserIdentifierHandler extends AbstractApplicationAuthenticato
                  */
                 user.setUserResidentOrganization(userAssociation.getUserResidentOrganizationId());
                 user.setAccessingOrganization(organizationManager.resolveOrganizationId(context.getTenantDomain()));
+                user.setUserSharedOrganizationId(organizationId);
                 user.setTenantDomain(organizationManager.resolveTenantDomain(
                         userAssociation.getUserResidentOrganizationId()));
                 user.setSharedUserId(userId);
